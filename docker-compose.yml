@@ -1,0 +1,44 @@
+# LanWatch: database + aplikasi (API sekaligus menyajikan dashboard).
+#   Jalankan semua : docker compose up -d --build
+#   Mode dev       : docker compose up -d db  lalu  npm run dev:api & npm run dev:web
+name: lanwatch
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lanwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lanwatch}
+      POSTGRES_DB: lanwatch
+      TZ: Asia/Jakarta
+    ports:
+      - '127.0.0.1:5582:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lanwatch']
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://lanwatch:${POSTGRES_PASSWORD:-lanwatch}@db:5432/lanwatch
+      API_HOST: 0.0.0.0
+      WEB_DIST: /app/apps/web/dist
+      DATA_DIR: /app/data
+      TZ: Asia/Jakarta
+    ports:
+      # Ganti menjadi '3580:3580' bila dashboard ingin dibuka dari PC lain di LAN.
+      - '127.0.0.1:3580:3580'
+    volumes:
+      - appdata:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles: ['app']
+volumes:
+  pgdata:
+  appdata:
